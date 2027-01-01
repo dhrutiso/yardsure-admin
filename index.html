@@ -89,8 +89,8 @@ html{-webkit-text-size-adjust:100%}
 #app{padding:0 12px calc(20px + env(safe-area-inset-bottom))}
 header{display:block;margin:0 -12px;border-radius:0 0 22px 22px;padding:calc(10px + env(safe-area-inset-top)) 10px 10px}
 header h1{font-size:30px;margin-bottom:8px}
-#cards{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
-#cards button{display:grid;justify-items:center;gap:2px;padding:8px 0;min-height:56px;font-size:12px;background:#ffffff18;white-space:nowrap}
+#cards{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+#cards button{display:grid;justify-items:center;gap:2px;padding:8px 0;min-height:56px;font-size:12px;line-height:1.15;background:#ffffff18}
 #cards button span{font-size:20px}
 #cards button.on{background:#ffd23f;color:#171a4a}
 input,select,textarea{font-size:16px;min-height:46px;min-width:0}
@@ -114,6 +114,11 @@ td{display:flex;justify-content:space-between;gap:12px;padding:6px 0;white-space
 td:before{content:attr(data-l);text-align:left;color:#5b3df5;font-weight:600;flex:0 0 45%}
 td:last-child:before{display:none}td:last-child button{width:100%}
 }
+@media(max-width:650px){#cards{gap:3px}#cards button{font-size:10px;padding:8px 1px}}
+label small{opacity:.7}
+.tick{display:flex;gap:12px;align-items:center;min-height:44px;border-bottom:1px solid #e5e8fa}
+.tick input{width:22px;min-height:22px;height:22px;flex:none;accent-color:#ff4f8b}
+#ef h3{font-size:22px;margin-top:10px}
 </style>
 </head>
 <body>
@@ -160,18 +165,34 @@ const FN=['Follow','Unfollow'];
 const OK=['OK (Pass)','Not OK (Fail)'];
 // field: [label, type or options, optional flag]
 const checks=['Vehicle location ticket matches physical location','Tyres are straight','All electrical switches off','Ignition key removed and kept at its place','Front seats properly positioned','Gear lever in Parking (auto) or Neutral (manual)','Hand brake fully applied','All doors, bonnet and rear door closed','All window glass closed properly','Interior neat and clean','No damage or scratch visible from 1 foot'];
+const VIOLATIONS=['Speed limit to maintained','Safe Gap not maintained','Driver Side window to be opened while driving','Usage of brake inside the parking lane no acceleration','Face reaction and body language','Follow stop Look go','Smooth driving / Smooth starting','No over taking','No short turn','Follow the gangway/bay - no shortcut','Proper handling of steering wheel - 9 to 3 position','Door fully closed while driving','No stereo while driving','Apply hand brake 3 notch while stopping','Apply N/P while stopping','Press horn while coming out of bay','No mobile while driving','PPE - wear soft shoes / gloves and safety jacket','Hazard lamp all time / Head lamp during night time'].map((x,i)=>`${i+1}. ${x}`);
+const SEEN='Concern observed';
+const SECTIONS={'Auditor Name':'Audit unsafe act',[VIOLATIONS[0]]:'Driver violations checklist (tick if observed)','Manpower 1':'Observations log','Line in charge name':'Audit done by'};
+const violated=r=>VIOLATIONS.filter(k=>r[k]===SEEN);
 const FORMS=[
 {id:'obs',name:'Safe Gap and Stop Look Go',c:'#00a88f',f:[['Date of audit','date'],['Shift',['Shift A','Shift B','Shift C']],['Auditor name','text'],['Shift in-charge name','text'],['Driver name','text'],['Stop Look Go',FN],['Safe Gap',FN],['Remarks','area',1]]},
 {id:'speed',name:'Speed gun audit',c:'#f57c00',f:[['Site location',['Pipavav Port']],['Date of audit','date'],['Auditor name','text'],['Shift in-charge name','text'],['Shift',['A','B','C']],['Driver name','text'],['Standard speed (KMPH)',['5','20','30']],['Actual speed (KMPH)','number'],['Location',['A1','A2','A3','A4','B1','B2','B3','B4','Gulf gate','Custom Gate','OBM Yard','New Buffer Yard','Workshop','Wharfing gate','Approach','Jetty','Vessel']],['Remarks','area',1]]},
 {id:'yard',name:'Yard parking audit',c:'#5b3df5',f:[['OEM',['MSIL','Honda']],['Auditor name','text'],['Date','date'],['VIN number (last 6 or full)','text'],...checks.map(x=>[x,OK]),['Remarks / action for failed items','area',1]]},
-{id:'gemba',name:'Unsafe act and condition',c:'#ff4f8b',f:[['UIN','text'],['Date','date'],['Shift',['A','B','C']],['Auditor name','text'],['GQC name','text'],['Line in-charge','text'],['HOD name','text'],['Area',['Buffer Yard 1','A1','A2','A3','A4','B1','B2','B3','B4','Workshop','PDI','Wharfing','Jetty','Vessel','Pump House']],['Unsafe condition or act','area'],['Risk if not fixed','area'],['Photo evidence','file']]}
+{id:'uaudit',name:'Unsafe audit',c:'#ff4f8b',f:[['Auditor Name','text'],['Date','date'],['Shift',['A','B','C','General']],['No of drivers present','number',1],['GQC Name','text'],['Location',['Yard','PDI','Wharfing','Vessel','Buffer Yard']],
+...['Unloading Time','Yard Time','PDI Time','Wharfing Time','Vessel loading Time'].map(x=>[x,'time',1]),
+...VIOLATIONS.map(x=>[x,'tick',1]),
+...[1,2,3,4,5].flatMap(n=>[[`Manpower ${n}`,'text',1],[`Manpower ${n} Unsafe act remarks`,'text',1]]),
+['Observation Point / Specific Issue','area',1],['Observation Location','text',1],['Line in charge name','text',1],['HOD Name','text',1]]},
+{id:'ucond',name:'Unsafe condition',c:'#d9480f',f:[['UIN (Unique Identification Number)','text'],['Finding Date','date'],['Area / Location',['Buffer Yard 1','A1','A2','A3','A4','B1','B2','B3','B4','Custom gate','Gulf gate','Workshop','Jetty','Approach','PDI','Pump house','OBM']],['Unsafe Condition','area'],['Risk Factor','area'],['Unsafe Condition Photo (Before Clearance)','file']]}
 ];
-let data={},cur,memory=false;
+const HINTS={'UIN (Unique Identification Number)':'e.g., UC_001','Area / Location':'Specify yard location (e.g., New buffer yard, Gate, Workshop).','Unsafe Condition':'Describe the physical hazard or unsafe behavior observed.','Risk Factor':'What is the potential danger or consequence if left unaddressed?','Unsafe Condition Photo (Before Clearance)':'PDF or image, max 10 MB.'};
+const hint=l=>HINTS[l]?`<small>${HINTS[l]}</small>`:'';
+let data={},cur,page='',memory=false;
 const day=n=>{const d=new Date(Date.now()-n*864e5);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 function sample(f){
+  if(f.id==='uaudit')return Array.from({length:9},(_,i)=>{
+    const r=Object.fromEntries(f.f.map(([l])=>[l,'']));
+    const bad=VIOLATIONS[[16,17,1,0,11,15,7,5,18][i]],man=['Mahesh','Imran','Bharat','Kiran','Suresh'][i%5];
+    return Object.assign(r,{'Auditor Name':['R. Patel','S. Mehta','A. Khan'][i%3],Date:day(i%7),Shift:['A','B','C','General'][i%4],'No of drivers present':String(12+i),'GQC Name':'J. Solanki',Location:['Yard','PDI','Wharfing','Vessel','Buffer Yard'][i%5],'Yard Time':'10:30',[bad]:SEEN,'Manpower 1':man,'Manpower 1 Unsafe act remarks':bad.replace(/^\d+\. /,''),'Line in charge name':'S. Mehta','HOD Name':'A. Khan'});
+  });
   const who=['R. Patel','S. Mehta','A. Khan','J. Solanki'],drv=['Mahesh','Imran','Bharat','Kiran','Suresh'],area=['A2','B3','Jetty','Workshop','Wharfing'];
-  const haz=['Drainage left open','Driver walking while on phone','Oil spill on lane','Missing wheel stopper','Poor lighting at corner'];
-  return Array.from({length:{obs:18,speed:22,yard:26,gemba:9}[f.id]},(_,i)=>Object.fromEntries(f.f.map(([l,t])=>{
+  const haz=['Driver walking while on phone','Safety jacket not worn','Seat belt not fastened','Walking in vehicle lane','Helmet not worn'];
+  return Array.from({length:{obs:18,speed:22,yard:26,ucond:9}[f.id]},(_,i)=>Object.fromEntries(f.f.map(([l,t])=>{
     let v;
     if(t==='date')v=day(i%7);
     else if(t===OK)v=i%6===0&&l.startsWith('Hand')?OK[1]:OK[0];
@@ -180,12 +201,14 @@ function sample(f){
     else if(Array.isArray(t))v=l==='Location'||l==='Area'?(t.includes(area[i*3%5])?area[i*3%5]:t[i%t.length]):t[i%t.length];
     else if(t==='number')v=String(i%4===1?34+i%6:17+i%4);
     else if(t==='file')v='photo_'+(i+1)+'.jpg';
-    else if(t==='area')v=l.startsWith('Unsafe')?haz[i%5]:l.startsWith('Risk')?'May lead to damage or injury':'';
-    else v=l==='UIN'?'UC_'+String(i+1).padStart(3,'0'):l.startsWith('VIN')?String(412300+i*37):l==='Driver name'?drv[i%5]:who[(i+l.length)%4];
+    else if(t==='area')v=l.startsWith('Unsafe')?(f.id==='ucond'?['Drainage left open','Oil spill on lane','Missing wheel stopper','Poor lighting at corner','Damaged barrier'][i%5]:haz[i%5]):l.startsWith('Risk')?'May lead to damage or injury':'';
+    else v=l.startsWith('UIN')?(f.id==='ucond'?'UC_':'UA_')+String(i+1).padStart(3,'0'):l.startsWith('VIN')?String(412300+i*37):l==='Driver name'?drv[i%5]:who[(i+l.length)%4];
     return [l,v];
   })));
 }
 try{data=JSON.parse(localStorage.getItem('yardsure2'))||{}}catch(e){}
+// Drop entries saved with the old Unsafe Audit fields
+if(data.uaudit?.[0]&&!('GQC Name' in data.uaudit[0]))delete data.uaudit;
 FORMS.forEach(f=>data[f.id]=data[f.id]||sample(f));
 // Records saved earlier used the old option names
 const OLD={'Followed':FN[0],'Not Followed':FN[1]};
@@ -197,10 +220,12 @@ const USERS={admin:{pass:'admin123',role:'admin'},employee:{pass:'emp123',role:'
 let role='employee';
 
 // ---- Status rules (single source of truth) ----
-const STATUS_TABS=['obs','speed','yard'];
+const STATUS_TABS=['obs','speed','yard','uaudit','ucond'];
 const STATUSES=['Pending','Completed'];
 const filled=x=>x!==undefined&&x!==null&&x!=='';
 const passes=(f,r)=>{
+  if(f.id==='ucond')return false;
+  if(f.id==='uaudit')return !violated(r).length&&!r['Observation Point / Specific Issue']&&![1,2,3,4,5].some(n=>r[`Manpower ${n}`]||r[`Manpower ${n} Unsafe act remarks`]);
   if(f.id==='obs')return r['Stop Look Go']===FN[0]&&r['Safe Gap']===FN[0];
   if(f.id==='speed'){const s=r['Standard speed (KMPH)'],a=r['Actual speed (KMPH)'];return filled(s)&&filled(a)&&+a<=+s}
   return checks.every(k=>r[k]===OK[0]);
@@ -217,45 +242,47 @@ const statusSelect=(f,r,attrs)=>{
 
 $('lf').onsubmit=e=>{e.preventDefault();
   const u=$('u').value.trim(),acc=USERS[u];
-  if(acc&&$('p').value===acc.pass){role=acc.role;cur=null;$('login').hidden=true;$('app').hidden=false;$('p').value='';$('err').textContent='';draw()}
+  if(acc&&$('p').value===acc.pass){role=acc.role;cur=null;page='';$('home').hidden=false;$('work').hidden=true;$('login').hidden=true;$('app').hidden=false;$('p').value='';$('err').textContent='';draw()}
   else{$('err').textContent='Wrong username or password. Try again.';const c=$('lf');c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake')}
 };
 const result=(f,r)=>{
-  if(r._done||(r._action&&!passes(f,r)))return 'Closed';
-  if(f.id==='gemba')return 'Hazard';
+  if((r._action&&!passes(f,r)))return 'Closed';
   if(passes(f,r))return 'Pass';
+  if(f.id==='uaudit'||f.id==='ucond')return 'Hazard';
   return f.id==='speed'?'Over speed':'Fail';
 };
 const todo={speed:r=>`Counsel ${r['Driver name']}: ${r['Actual speed (KMPH)']} KMPH in a ${r['Standard speed (KMPH)']} zone at ${r.Location}`,
   obs:r=>`Brief ${r['Driver name']} on ${r['Stop Look Go']===FN[1]?'Stop Look Go':'Safe Gap'}`,
   yard:r=>`Fix VIN ${r['VIN number (last 6 or full)']}: ${Object.keys(r).filter(k=>r[k]===OK[1]).join(', ')}`,
-  gemba:r=>`${r.UIN}: ${r['Unsafe condition or act']} at ${r.Area} (HOD ${r['HOD name']})`};
+  uaudit:r=>`${r.Location}: ${violated(r).join(', ')||r['Observation Point / Specific Issue']||'Unsafe act noted'} (HOD ${r['HOD Name']||'not set'})`,
+  ucond:r=>`${r['UIN (Unique Identification Number)']}: ${r['Unsafe Condition']} at ${r['Area / Location']}`};
 function draw(){
   const all=FORMS.flatMap(f=>data[f.id].map((r,i)=>({f,r,i,res:result(f,r)})));
   const open=all.filter(x=>x.res!=='Pass'&&x.res!=='Closed'),n=all.length,p=n?Math.round((n-open.length)/n*100):100;
-  const days=[6,5,4,3,2,1,0].map(d=>all.filter(x=>(x.r.Date||x.r['Date of audit'])===day(d)).length),top=Math.max(1,...days);
+  const days=[6,5,4,3,2,1,0].map(d=>all.filter(x=>(x.r.Date||x.r['Date of audit']||x.r['Finding Date'])===day(d)).length),top=Math.max(1,...days);
   const pts=days.map((v,i)=>[40+i*86,140-v/top*105]);
   const kpi=(v,l,c)=>`<div class="tile kpi" style="--c:${c}"><div class="num" data-n="${v}">${v}</div>${l}</div>`;
   $('stats').innerHTML=kpi(n,'Total audits','#5b3df5')+kpi(open.length,'Actions pending','#e6356f')+kpi(all.filter(x=>x.res==='Over speed').length,'Over speed cases','#d96a00')+kpi(all.filter(x=>x.res==='Hazard').length,'Open hazards','#00897b')+
   `<div class="tile span2"><h3>Audits in the last 7 days</h3><svg viewBox="0 0 600 170" width="100%"><path class="line" pathLength="1" d="M${pts.join(' L')}"/>${pts.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="6" fill="#ff4f8b"/><text x="${x}" y="${y-12}" text-anchor="middle">${days[i]}</text><text x="${x}" y="164" text-anchor="middle">${day(6-i).slice(5)}</text>`).join('')}</svg></div>
   <div class="tile"><h3>Compliance score</h3><div class="donut" style="--p:${p}"><span>${p}%</span></div></div>
   <div class="tile"><h3>Pending by module</h3>${FORMS.map(f=>{const k=open.filter(x=>x.f===f).length;return `<div style="--c:${f.c}">${f.name}: ${k}<div class="bar" style="width:${open.length?k/open.length*100:0}%"></div></div>`}).join('')}</div>
-  <div class="panel wide" id="actions"><h2>What you need to do</h2><div class="scrolly">${open.map(x=>`<div class="act"><span>${esc(todo[x.f.id](x.r))}</span><button data-f="${x.f.id}" data-i="${x.i}">Mark done</button></div>`).join('')||'<p>All actions are closed.</p>'}</div></div>`;
-  $('cards').innerHTML=[['','🏠','Home'],['obs','🦺','Safe Gap'],['speed','🚦','Speed'],['yard','🚗','Yard'],['gemba','⚠️','Unsafe']].map(([id,icon,l])=>`<button class="${(cur?cur.id:'')===id?'on':''}" data-id="${id}"><span aria-hidden="true">${icon}</span>${l}</button>`).join('');
+  <div class="panel wide" id="actions"><h2>What you need to do</h2><div class="scrolly">${open.map(x=>`<div class="act"><span>${esc(todo[x.f.id](x.r))}</span>${role==='admin'?`<button data-f="${x.f.id}" data-i="${x.i}">Mark done</button>`:''}</div>`).join('')||'<p>All actions are closed.</p>'}</div></div>`;
+  $('cards').innerHTML=[['','🏠','Home'],['obs','🦺','Safe Gap'],['speed','🚦','Speed'],['yard','🚗','Yard'],['uaudit','🕵️','Unsafe Audit'],['ucond','⚠️','Unsafe Condition']].map(([id,icon,l])=>`<button class="${page===id?'on':''}" data-id="${id}"><span aria-hidden="true">${icon}</span>${l}</button>`).join('');
   if(cur)table();
 }
-$('stats').onclick=e=>{const b=e.target.closest('button');if(!b)return;data[b.dataset.f][b.dataset.i]._done=true;save();draw()};
-$('cards').onclick=e=>{const b=e.target.closest('button');if(!b)return;cur=FORMS.find(f=>f.id===b.dataset.id)||null;$('q').value='';if(cur)build();$('home').hidden=!!cur;$('work').hidden=!cur;draw();scrollTo(0,0)};
+$('stats').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(role!=='admin')return;const r=data[b.dataset.f][b.dataset.i];askAction(d=>{Object.assign(r,{_status:'Completed'},d);save();draw()},draw)};
+$('cards').onclick=e=>{const b=e.target.closest('button');if(!b)return;page=b.dataset.id;cur=FORMS.find(f=>f.id===page)||null;$('q').value='';if(cur)build();$('home').hidden=!!page;$('work').hidden=!cur;draw();scrollTo(0,0)};
 function build(){
   const d=new Date(),today=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
   $('ef').innerHTML=`<h2>${cur.name}</h2>${cur.id==='yard'?'<p>Bulk entry: separate VINs with commas. The same checklist applies to all.</p>':''}<div class="grid">${cur.f.map(([l,t,opt],i)=>{
-    const a=`name="f${i}" ${opt?'':'required'}`;
+    const a=`name="f${i}" ${opt?'':'required'}`,head=SECTIONS[l]?`<h3 class="wide">${SECTIONS[l]}</h3>`:'';
+    if(t==='tick')return `${head}<label class="tick wide"><input type="checkbox" ${a} value="${SEEN}">${l}</label>`;
     if(Array.isArray(t)){
       const s=`<select ${a}><option value="">Choose</option>${t.map(o=>`<option>${o}</option>`).join('')}</select>`;
-      return t===OK?`<label class="check wide">${l}${s}</label>`:`<label>${l}${s}</label>`;
+      return head+(t===OK?`<label class="check wide">${l}${s}</label>`:`<label>${l}${hint(l)}${s}</label>`);
     }
-    if(t==='area')return `<label class="wide">${l}<textarea ${a}></textarea></label>`;
-    return `<label>${l}<input ${a} type="${t}" ${t==='date'?`value="${today}"`:''} ${t==='number'?'min="0" step="any"':''} ${t==='file'?'accept="image/*"':''}></label>`;
+    if(t==='area')return head+`<label class="wide">${l}${hint(l)}<textarea ${a}></textarea></label>`;
+    return head+`<label>${l}${hint(l)}<input ${a} type="${t}" ${t==='date'?`value="${today}"`:''} ${t==='number'?'min="0" step="any"':''} ${t==='file'?'accept="image/*,.pdf"':''}></label>`;
   }).join('')}${STATUS_TABS.includes(cur.id)?'<label>Status<span id="stbox"></span></label>':''}</div><button>Save entry</button> <span id="msg" role="status"></span>`;
   picked='';act={};syncStatus();
 }
@@ -274,7 +301,7 @@ $('no').onclick=()=>$('dlg').close();
 $('dlg').onclose=()=>{$('at').setCustomValidity('');$('ab').setCustomValidity('');if(onCancel)onCancel();onCancel=null};
 // Status chosen by Admin for the entry being filled
 let picked='',act={};
-const RULE_FIELDS=['Stop Look Go','Safe Gap','Standard speed (KMPH)','Actual speed (KMPH)',...checks];
+const RULE_FIELDS=['Stop Look Go','Safe Gap','Standard speed (KMPH)','Actual speed (KMPH)',...checks,...VIOLATIONS,'Observation Point / Specific Issue',...[1,2,3,4,5].flatMap(n=>[`Manpower ${n}`,`Manpower ${n} Unsafe act remarks`])];
 function formValues(){
   const v=new FormData($('ef')),r={};
   cur.f.forEach(([l],i)=>{const x=v.get('f'+i)??'';r[l]=typeof x==='string'?x.trim():x.name});
@@ -297,6 +324,7 @@ $('ef').oninput=e=>{
 };
 $('ef').onsubmit=e=>{e.preventDefault();
   const r=formValues();
+  if([...$('ef').querySelectorAll('[type=file]')].some(x=>x.files[0]?.size>10485760)){$('msg').textContent='Photo is over 10 MB. Choose a smaller file.';return}
   if(role==='admin'&&picked&&STATUS_TABS.includes(cur.id))Object.assign(r,{_status:picked},act);
   const k='VIN number (last 6 or full)',list=r[k]?r[k].split(',').map(x=>x.trim()).filter(Boolean):[];
   data[cur.id].unshift(...(list.length?list.map(x=>({...r,[k]:x})):[r]));save();build();draw();
@@ -304,8 +332,9 @@ $('ef').onsubmit=e=>{e.preventDefault();
 };
 function table(){
   const q=$('q').value.toLowerCase();
-  const rows=data[cur.id].map((r,i)=>[r,i]).filter(([r])=>Object.values(r).join(' ')+' '+result(cur,r).toLowerCase().includes(q));
-  $('list').innerHTML=rows.length?`<table><thead><tr><th>Result</th>${STATUS_TABS.includes(cur.id)?'<th>Status</th><th>Action Taken</th><th>Action Taken By</th>':''}${cur.f.map(x=>`<th>${x[0]}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map(([r,i])=>`<tr><td data-l="Result">${result(cur,r)}</td>${STATUS_TABS.includes(cur.id)?`<td data-l="Status">${statusSelect(cur,r,`data-s="${i}" aria-label="Status"`)}</td><td data-l="Action Taken">${esc(r._action)||'-'}</td><td data-l="Action Taken By">${esc(r._by)||'-'}</td>`:''}${cur.f.map(([l])=>`<td data-l="${l}">${esc(r[l])||'-'}</td>`).join('')}<td><button class="alt" data-i="${i}">Delete</button></td></tr>`).join('')}</tbody></table>`:'<p>No entries to show. Fill the form above and save it.</p>';
+  const cols=cur.f.filter(x=>x[1]!=='tick').map(x=>x[0]),ua=cur.id==='uaudit';
+  const rows=data[cur.id].map((r,i)=>[r,i]).filter(([r])=>(Object.values(r).join(' ')+' '+result(cur,r)).toLowerCase().includes(q));
+  $('list').innerHTML=rows.length?`<table><thead><tr><th>Result</th>${STATUS_TABS.includes(cur.id)?'<th>Status</th><th>Action Taken</th><th>Action Taken By</th>':''}${ua?'<th>Violations observed</th>':''}${cols.map(l=>`<th>${l}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map(([r,i])=>`<tr><td data-l="Result">${result(cur,r)}</td>${STATUS_TABS.includes(cur.id)?`<td data-l="Status">${statusSelect(cur,r,`data-s="${i}" aria-label="Status"`)}</td><td data-l="Action Taken">${esc(r._action)||'-'}</td><td data-l="Action Taken By">${esc(r._by)||'-'}</td>`:''}${ua?`<td data-l="Violations observed">${esc(violated(r).join(', '))||'-'}</td>`:''}${cols.map(l=>`<td data-l="${l}">${esc(r[l])||'-'}</td>`).join('')}<td><button class="alt" data-i="${i}">Delete</button></td></tr>`).join('')}</tbody></table>`:'<p>No entries to show. Fill the form above and save it.</p>';
 }
 $('q').oninput=table;
 $('list').onchange=e=>{const i=e.target.dataset.s;
